@@ -1,26 +1,17 @@
 <template>
-  <div class="sidebar-container">
-    <h1><a href="/">G+ ゴルフデータ管理</a></h1>
-    <navlist @receive="recv" @loading="emit('loading', $event)"></navlist>
-  </div>
+  <aside id="score-navigation" class="main-sidebar sidebar-dark-primary elevation-4">
+    <a href="/" class="brand-link">
+      <i class="bi bi-flag-fill ml-2 mr-2" aria-hidden="true"></i>
+      <span class="brand-text font-weight-light">データ管理</span>
+    </a>
+    <div class="sidebar">
+      <Navlist @receive="emit('receive', $event)" @loading="emit('loading', $event)" />
+    </div>
+  </aside>
 </template>
+
 <script setup>
 import Navlist from './Navlist.vue'
+
 const emit = defineEmits(['receive', 'loading'])
-const recv = (data) => {
-  emit('receive', data)
-}
 </script>
-<style>
-.sidebar-container {
-  min-width: 200px;
-  width: 80%;
-  background: #fff;
-  border-right: 1px solid #40b983;
-}
-.sidebar-container h1 {
-  border-bottom: 1px solid #40b983;
-  padding: 20px 0;
-  color: #40b983;
-}
-</style>

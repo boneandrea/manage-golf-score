@@ -1,7 +1,7 @@
 <template>
-  <ul>
-    <li v-for="d in props.dateList" :key="d.id">
-      <RouterLink to="/new" @click.stop.prevent="selectDate(d.id)">
+  <ul class="nav nav-pills flex-column pl-4 pb-2">
+    <li class="nav-item" v-for="d in props.dateList" :key="d.id">
+      <RouterLink class="nav-link text-sm" to="/new" @click.stop.prevent="selectDate(d.id)">
         {{ formattedDate(d.date.$date) }}:
         {{ d.course }}
       </RouterLink>
@@ -9,7 +9,6 @@
   </ul>
 </template>
 <script setup>
-import { ref, computed } from 'vue'
 import { API_ROOT } from '@/utils/common'
 const props = defineProps(['dateList'])
 const emit = defineEmits(['receive'])
@@ -38,25 +37,3 @@ const selectDate = (id) => {
     .finally(() => {})
 }
 </script>
-<style>
-.nav-list-wrapper {
-  padding: 10px;
-}
-.nav-list-item {
-  list-style: none;
-  padding: 8px 0;
-}
-.nav-list-item a {
-  color: #40b983;
-  text-decoration: none;
-  display: inline-block;
-  width: 100%;
-  font-size: 16px;
-  font-weight: 700;
-}
-.nav-list-item a:hover {
-  background: #40b983;
-  opacity: 0.8;
-  color: #fff;
-}
-</style>
