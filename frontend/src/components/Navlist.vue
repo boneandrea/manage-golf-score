@@ -70,11 +70,15 @@
           <i class="nav-icon bi bi-download" aria-hidden="true"></i>データをダウンロード
         </button>
       </li>
+      <li class="nav-item px-2 pt-2 pb-2 text-sm text-light">
+        現在時刻<br />
+        <time :datetime="currentTime.toISOString()">{{ clockFormatter.format(currentTime) }}</time>
+      </li>
     </ul>
   </nav>
 </template>
 <script setup>
-import { ref, watch } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import DateList from './DateList.vue'
 import { API_ROOT } from '@/utils/common'
 import { HOLE } from '@/utils/utils'
@@ -83,6 +87,26 @@ const emit = defineEmits(['receive', 'loading'])
 const showList = ref(false)
 const isLoading = ref(false)
 const dateList = ref([])
+const currentTime = ref(new Date())
+const clockFormatter = new Intl.DateTimeFormat('ja-JP', {
+  timeZone: 'Asia/Tokyo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+})
+let clockTimer
+
+onMounted(() => {
+  clockTimer = window.setInterval(() => {
+    currentTime.value = new Date()
+  }, 5000)
+})
+
+onUnmounted(() => window.clearInterval(clockTimer))
 
 watch(
   () => showList.value && isLoading.value,
