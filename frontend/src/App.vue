@@ -23,10 +23,12 @@ const recv = (entry) => {
 
 <template>
   <div class="wrapper" :class="{ 'sidebar-open': isSidebarOpen }" @keydown.esc="closeSidebar">
-    <header class="main-header navbar navbar-expand navbar-white navbar-light">
+    <Sidebar @receive="recv" @loading="isLoadingPastScores = $event" />
+
+    <main class="content-wrapper score-main">
       <button
         type="button"
-        class="btn btn-link text-dark d-lg-none mr-2"
+        class="btn btn-link text-dark d-lg-none ml-2 mt-2"
         aria-label="メニューを開閉"
         aria-controls="score-navigation"
         :aria-expanded="isSidebarOpen"
@@ -34,12 +36,6 @@ const recv = (entry) => {
       >
         <i class="bi bi-list" aria-hidden="true"></i>
       </button>
-      <span class="navbar-text font-weight-bold">ゴルフデータ管理</span>
-    </header>
-
-    <Sidebar @receive="recv" @loading="isLoadingPastScores = $event" />
-
-    <main class="content-wrapper score-main">
       <section class="content pt-3">
         <div class="container-fluid">
           <RouterView v-slot="{ Component }">
