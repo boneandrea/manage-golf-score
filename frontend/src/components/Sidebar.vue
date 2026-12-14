@@ -1,12 +1,12 @@
 <template>
   <div class="sidebar-container">
     <h1><a href="/">G+ ゴルフデータ管理</a></h1>
-    <navlist @receive="recv"></navlist>
+    <navlist @receive="recv" @loading="emit('loading', $event)"></navlist>
   </div>
 </template>
 <script setup>
 import Navlist from './Navlist.vue'
-const emit = defineEmits(['receive'])
+const emit = defineEmits(['receive', 'loading'])
 const recv = (data) => {
   emit('receive', data)
 }
