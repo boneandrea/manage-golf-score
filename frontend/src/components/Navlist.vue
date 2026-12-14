@@ -1,78 +1,94 @@
 <template>
-  <div>
-    <nav class="nav-list-wrapper">
-      <ul class="nav-list">
-        <li class="nav-list-item" @click="newScore">
-          <RouterLink @click="goHdcp" to="/new">新規入力</RouterLink>
-        </li>
-        <li class="nav-list-item">
-          <a href="#" @click.prevent="editScore">過去データ修正</a>
-          <DateList @receive="recv" class="ml-auto" :dateList="dateList"></DateList>
-        </li>
-        <li class="nav-list-item">
-          <a href="https://boneandrea.github.io/gplus-golf-score/2024" target="_blank">2024</a>
-        </li>
-        <li class="nav-list-item">
-          <a href="https://boneandrea.github.io/gplus-golf-score/2025" target="_blank">2025</a>
-        </li>
-        <li class="nav-list-item">
-          <a href="https://boneandrea.github.io/gplus-golf-score/2026" target="_blank">2026</a>
-        </li>
-        <li class="nav-list-item">
-          <a
-            href="https://peixe.biz/junk/donguri/update_gplus_tour.php?key=ahv0doodinaefahv8Sahgee4ede1shee"
-            target="_blank"
-            @click="updateRanking"
-            >ランキング更新(フル表示)</a
-          >
-        </li>
-        <li class="nav-list-item">
-          <a
-            href="https://peixe.biz/junk/donguri/update_gplus_tour.php?key=ahv0doodinaefahv8Sahgee4ede1shee&mode=easy"
-            target="_blank"
-            @click="updateRanking"
-            >ランキング更新(簡易)</a
-          >
-        </li>
-        <li class="nav-list-item">
-          <RouterLink to="/hdcp">HDCP管理</RouterLink>
-        </li>
-        <li class="nav-list-item">
-          <a href="#" @click="download">download</a>
-        </li>
-      </ul>
-    </nav>
-  </div>
+  <nav class="mt-2" aria-label="メインメニュー">
+    <ul class="nav nav-pills nav-sidebar flex-column">
+      <li class="nav-item" @click="newScore">
+        <RouterLink to="/new" class="nav-link" active-class="active"
+          ><i class="nav-icon bi bi-plus-circle" aria-hidden="true"></i>新規入力</RouterLink
+        >
+      </li>
+      <li class="nav-item">
+        <button
+          type="button"
+          class="nav-link w-100 text-left border-0"
+          :aria-expanded="showList"
+          aria-controls="past-scores"
+          @click="editScore"
+        >
+          <i class="nav-icon bi bi-clock-history" aria-hidden="true"></i>過去データ修正
+        </button>
+        <div v-show="showList" id="past-scores">
+          <DateList :date-list="dateList" @receive="recv" />
+        </div>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" rel="noopener" href="https://boneandrea.github.io/gplus-golf-score/2024" target="_blank"
+          ><i class="nav-icon bi bi-bar-chart" aria-hidden="true"></i>2024</a
+        >
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" rel="noopener" href="https://boneandrea.github.io/gplus-golf-score/2025" target="_blank"
+          ><i class="nav-icon bi bi-bar-chart" aria-hidden="true"></i>2025</a
+        >
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" rel="noopener" href="https://boneandrea.github.io/gplus-golf-score/2026" target="_blank"
+          ><i class="nav-icon bi bi-bar-chart" aria-hidden="true"></i>2026</a
+        >
+      </li>
+      <li class="nav-item">
+        <a
+          class="nav-link"
+          rel="noopener"
+          href="https://peixe.biz/junk/donguri/update_gplus_tour.php?key=ahv0doodinaefahv8Sahgee4ede1shee"
+          target="_blank"
+          @click="updateRanking"
+          ><i class="nav-icon bi bi-arrow-clockwise" aria-hidden="true"></i>ランキング更新(フル表示)</a
+        >
+      </li>
+      <li class="nav-item">
+        <a
+          class="nav-link"
+          rel="noopener"
+          href="https://peixe.biz/junk/donguri/update_gplus_tour.php?key=ahv0doodinaefahv8Sahgee4ede1shee&mode=easy"
+          target="_blank"
+          @click="updateRanking"
+          ><i class="nav-icon bi bi-arrow-clockwise" aria-hidden="true"></i>ランキング更新(簡易)</a
+        >
+      </li>
+      <li class="nav-item">
+        <RouterLink to="/hdcp" class="nav-link" active-class="active"
+          ><i class="nav-icon bi bi-people" aria-hidden="true"></i>HDCP管理</RouterLink
+        >
+      </li>
+      <li class="nav-item">
+        <button type="button" class="nav-link w-100 text-left border-0" @click="download">
+          <i class="nav-icon bi bi-download" aria-hidden="true"></i>データをダウンロード
+        </button>
+      </li>
+    </ul>
+  </nav>
 </template>
 <script setup>
-import { ref, computed } from 'vue'
-import Navlist from './Navlist.vue'
+import { ref, watch } from 'vue'
 import DateList from './DateList.vue'
 import { API_ROOT } from '@/utils/common'
-import { HOLE, getPrize } from '@/utils/utils'
-import { useRoute, useRouter } from 'vue-router'
+import { HOLE } from '@/utils/utils'
 
 const emit = defineEmits(['receive', 'loading'])
 const showList = ref(false)
 const isLoading = ref(false)
 const dateList = ref([])
+
+watch(
+  () => showList.value && isLoading.value,
+  (loading) => emit('loading', loading),
+)
+
 const updateRanking = (e) => {
   if (!confirm('ランキングページを更新しますか？')) {
     e.preventDefault()
   }
 }
-
-const router = useRouter()
-const route = useRoute()
-
-const search = computed({
-  get() {
-    return route.query.search ?? ''
-  },
-  set(search) {
-    router.replace({ query: { search } })
-  },
-})
 
 const recv = (data) => {
   // 古いデータはpar情報を持たない
@@ -82,7 +98,8 @@ const recv = (data) => {
   }
   emit('receive', data)
 }
-const newScore = (e) => {
+const newScore = () => {
+  showList.value = false
   dateList.value.splice(0)
   emit('receive', {
     course: '',
@@ -92,18 +109,17 @@ const newScore = (e) => {
   })
 }
 const editScore = () => {
-  if (isLoading.value) return
   showList.value = !showList.value
-  if (!showList.value) return
+  if (!showList.value || isLoading.value) return
 
   isLoading.value = true
-  emit('loading', true)
   const apiUrl = `${API_ROOT}/find`
   fetch(apiUrl, {
     method: 'GET',
     headers: { 'content-type': 'application/json' },
   })
     .then((response) => {
+      if (!response.ok) throw new Error('過去データを取得できませんでした。')
       return response.json()
     })
     .then((data) => {
@@ -117,15 +133,15 @@ const editScore = () => {
       })
     })
     .catch((e) => {
+      showList.value = false
       console.error(e)
       alert(e)
     })
     .finally(() => {
       isLoading.value = false
-      emit('loading', false)
     })
 }
-const download = async (e) => {
+const download = async () => {
   const apiUrl = `${API_ROOT}/download`
   const response = await fetch(apiUrl, {
     method: 'GET',
@@ -141,25 +157,3 @@ const download = async (e) => {
   }
 }
 </script>
-<style>
-.nav-list-wrapper {
-  padding: 10px;
-}
-.nav-list-item {
-  list-style: none;
-  padding: 8px 0;
-}
-.nav-list-item a {
-  color: #40b983;
-  text-decoration: none;
-  display: inline-block;
-  width: 100%;
-  font-size: 16px;
-  font-weight: 700;
-}
-.nav-list-item a:hover {
-  background: #40b983;
-  opacity: 0.8;
-  color: #fff;
-}
-</style>
