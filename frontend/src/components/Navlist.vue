@@ -61,6 +61,11 @@
         >
       </li>
       <li class="nav-item">
+        <RouterLink to="/users" class="nav-link" active-class="active"
+          ><i class="nav-icon bi bi-person-gear" aria-hidden="true"></i>ユーザ管理</RouterLink
+        >
+      </li>
+      <li class="nav-item">
         <button type="button" class="nav-link w-100 text-left border-0" @click="download">
           <i class="nav-icon bi bi-download" aria-hidden="true"></i>データをダウンロード
         </button>

@@ -6,15 +6,15 @@
   background-color: transparent;
 }
 
-.score-main {
+.wrapper .score-main {
   position: relative;
-  min-height: calc(100vh - 3.5rem);
+  min-height: 100vh;
 }
 
 .score-loading {
   position: absolute;
   inset: 0 0 auto;
-  min-height: min(80vh, calc(100vh - 3.5rem));
+  min-height: 80vh;
   display: flex;
   align-items: center;
   justify-content: center;
