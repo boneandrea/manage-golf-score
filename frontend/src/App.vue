@@ -2,9 +2,10 @@
 import { ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import Sidebar from './components/Sidebar.vue'
+import { HOLE } from '@/utils/utils'
 
 const route = useRoute()
-const data = ref({})
+const data = ref(createEmptyScore())
 const isLoadingPastScores = ref(false)
 const isSidebarOpen = ref(false)
 
@@ -14,7 +15,16 @@ function closeSidebar() {
   isSidebarOpen.value = false
 }
 
-const recv = (entry) => {
+function createEmptyScore() {
+  return {
+    course: '',
+    date: '',
+    par: Array(HOLE).fill(null),
+    scores: [],
+  }
+}
+
+const recv = (entry = createEmptyScore()) => {
   Object.keys(data.value).forEach((key) => delete data.value[key])
   Object.assign(data.value, entry)
   closeSidebar()

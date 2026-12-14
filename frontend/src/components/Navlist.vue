@@ -106,12 +106,7 @@ const recv = (data) => {
 const newScore = () => {
   showList.value = false
   dateList.value.splice(0)
-  emit('receive', {
-    course: '',
-    date: '',
-    par: [...Array(HOLE)].map((_, i) => null),
-    scores: [],
-  })
+  emit('receive')
 }
 const editScore = () => {
   showList.value = !showList.value

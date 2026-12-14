@@ -9,10 +9,15 @@ echo "server {
 	root /app/dist;
 	index index.html;
 	server_name _;
+	auth_basic \"Restricted\";
+	auth_basic_user_file /etc/nginx/.htpasswd;
+
+	location ~ ^/(new|hdcp|users)/?$ {
+		try_files /index.html =404;
+	}
+
 	location / {
-    auth_basic	\"Restricted\";
-    auth_basic_user_file	/etc/nginx/.htpasswd;
-    try_files \$uri \$uri/ =404;
+		try_files \$uri \$uri/ =404;
 	}
 }" >| /etc/nginx/conf.d/default.conf
 
