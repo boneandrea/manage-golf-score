@@ -56,7 +56,10 @@ def read_user_payload():
 @module_users.route("", methods=["GET"])
 def list_users():
     with database().connect_db() as client:
-        users = client["score"]["user"].find().sort("_id", -1)
+        db = client["score"]
+        if not db.list_collection_names(filter={"name": "user"}):
+            db.command("create", "user")
+        users = db["user"].find().sort("_id", -1)
         return jsonify([serialize_user(user) for user in users])
 
 
