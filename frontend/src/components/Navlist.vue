@@ -5,8 +5,8 @@
         <li class="nav-list-item" @click="newScore">
           <RouterLink @click="goHdcp" to="/new">新規入力</RouterLink>
         </li>
-        <li class="nav-list-item" @click="editScore">
-          <a href="#">過去データ修正</a>
+        <li class="nav-list-item">
+          <a href="#" @click.prevent="editScore">過去データ修正</a>
           <DateList @receive="recv" class="ml-auto" :dateList="dateList"></DateList>
         </li>
         <li class="nav-list-item">
@@ -52,8 +52,9 @@ import { API_ROOT } from '@/utils/common'
 import { HOLE, getPrize } from '@/utils/utils'
 import { useRoute, useRouter } from 'vue-router'
 
-const emit = defineEmits(['receive'])
+const emit = defineEmits(['receive', 'loading'])
 const showList = ref(false)
+const isLoading = ref(false)
 const dateList = ref([])
 const updateRanking = (e) => {
   if (!confirm('ランキングページを更新しますか？')) {
@@ -90,10 +91,13 @@ const newScore = (e) => {
     scores: [],
   })
 }
-const editScore = (e) => {
+const editScore = () => {
+  if (isLoading.value) return
   showList.value = !showList.value
   if (!showList.value) return
 
+  isLoading.value = true
+  emit('loading', true)
   const apiUrl = `${API_ROOT}/find`
   fetch(apiUrl, {
     method: 'GET',
@@ -116,7 +120,10 @@ const editScore = (e) => {
       console.error(e)
       alert(e)
     })
-    .finally(() => {})
+    .finally(() => {
+      isLoading.value = false
+      emit('loading', false)
+    })
 }
 const download = async (e) => {
   const apiUrl = `${API_ROOT}/download`
