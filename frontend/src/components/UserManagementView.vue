@@ -6,6 +6,28 @@ defineOptions({ inheritAttrs: false })
 
 const DEFAULT_HDCP = 15
 const users = ref([])
+const sortField = ref(null)
+const sortDirection = ref('ascending')
+const nameCollator = new Intl.Collator('ja')
+const sortedUsers = computed(() => {
+  if (!sortField.value) return users.value
+
+  const direction = sortDirection.value === 'ascending' ? 1 : -1
+  return [...users.value].sort((a, b) => {
+    const comparison = sortField.value === 'name' ? nameCollator.compare(a.name, b.name) : a.hdcp - b.hdcp
+    return comparison * direction
+  })
+})
+
+function sortBy(field) {
+  sortDirection.value = sortField.value === field && sortDirection.value === 'ascending' ? 'descending' : 'ascending'
+  sortField.value = field
+}
+
+function sortIndicator(field) {
+  if (sortField.value !== field) return '↕'
+  return sortDirection.value === 'ascending' ? '↑' : '↓'
+}
 const form = ref({ name: '', hdcp: DEFAULT_HDCP })
 const editingId = ref(null)
 const error = ref('')
@@ -137,16 +159,24 @@ onMounted(loadUsers)
       <table class="table table-hover table-sm mb-0">
         <thead class="thead-light">
           <tr>
-            <th scope="col">名前</th>
+            <th scope="col" :aria-sort="sortField === 'name' ? sortDirection : undefined">
+              <button type="button" class="btn btn-link btn-sm p-0 text-reset font-weight-bold" @click="sortBy('name')">
+                名前 <span aria-hidden="true">{{ sortIndicator('name') }}</span>
+              </button>
+            </th>
             <th scope="col">ID</th>
-            <th scope="col" class="text-right">HDCP</th>
+            <th scope="col" class="text-right" :aria-sort="sortField === 'hdcp' ? sortDirection : undefined">
+              <button type="button" class="btn btn-link btn-sm p-0 text-reset font-weight-bold" @click="sortBy('hdcp')">
+                HDCP <span aria-hidden="true">{{ sortIndicator('hdcp') }}</span>
+              </button>
+            </th>
             <th scope="col">作成日時</th>
             <th scope="col">更新日時</th>
             <th scope="col">操作</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="user in users" :key="user.id">
+          <tr v-for="user in sortedUsers" :key="user.id">
             <td>{{ user.name }}</td>
             <td>
               <code>{{ user.id }}</code>
