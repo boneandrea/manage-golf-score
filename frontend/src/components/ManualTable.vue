@@ -1,16 +1,18 @@
 <script setup>
 import { defineEmits, ref, computed } from 'vue'
 import { HOLE, getPrize } from '@/utils/utils'
+import ScoreUserSelect from './ScoreUserSelect.vue'
 const props = defineProps({
   score: Object,
   peria_holes: Array,
+  users: { type: Array, required: true },
 })
 const emit = defineEmits(['updateManualData', 'resetManualData', 'setPeriaHoles', 'changeDate'])
 const q = (s, root) => (root ? root.querySelector(s) : document.querySelector(s))
 const courseInfo = ref({ name: '', date: null })
 const par = ref([...Array(HOLE)].map((_, i) => null))
 const NEWUSER = {
-  name: '',
+  user_id: '',
   score: [...Array(HOLE)].map((_, i) => ({ hole: i + 1, score: null })),
   gross: 0,
   hdcp: 0,
@@ -66,7 +68,8 @@ const changeDate = (e) => emit('changeDate', e.target.value)
 const addPlayer = () => score.value.score.scores.push(structuredClone(NEWUSER))
 const removePlayer = (index) => {
   const scores = score.value.score.scores
-  const name = score.value.score.scores[index].name
+  const player = scores[index]
+  const name = props.users.find((user) => user.id === player.user_id)?.name || player.name || '選択中の行'
   if (!confirm(`${name} さんを消しますよ？？？OK?`)) return
   scores.splice(index, 1)
 }
@@ -131,13 +134,7 @@ onMounted(() => {
             </button>
           </td>
           <td>
-            <input
-              class="form-control name"
-              placeholder="name"
-              v-model.trim="s.name"
-              required
-              :class="{ 'is-invalid': !s.name }"
-            />
+            <ScoreUserSelect v-model="s.user_id" :users="users" :legacy-name="s.name" />
           </td>
           <td v-for="(ss, hole_index) in s.score">
             <input
@@ -194,9 +191,6 @@ onMounted(() => {
 <style scoped>
 table input {
   width: 5em;
-}
-table input.name {
-  width: 100px;
 }
 table input.hdcp {
   width: 7em;

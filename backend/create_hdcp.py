@@ -2,6 +2,7 @@ from datetime import datetime
 import sys
 from util import *
 from database import *
+from score_users import add_score_display_names, user_names_by_id
 """
 docker compose exec backend python /home/create_hdcp.py
 """
@@ -22,10 +23,13 @@ class CreateHdcp:
         db = client["score"]
         table = db["score"]
         members = []
+        names = user_names_by_id(db)
         for game in table.find():
+            add_score_display_names(game, names)
             try:
                 for member in game["scores"]:
-                    members.append(member["name"])
+                    if member.get("name"):
+                        members.append(member["name"])
             except KeyError:
                 continue
 

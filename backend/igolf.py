@@ -63,6 +63,7 @@ class igolf:
             "course": basic_info["course"],
             "date": basic_info["date"],
             "par": sum(par),
+            "hole_par": par,
             "scores": []
         }
 

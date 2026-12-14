@@ -15,6 +15,7 @@ from golfweb import *
 from members import *
 from hdcp import *
 from users import module_users
+from score_users import add_score_display_names, link_players, user_names_by_id
 
 # from logging.config import dictCjjjjonfig
 import logging
@@ -148,33 +149,34 @@ def readdata():
 
 def readAll():
     app.logger.debug("read mongodb....")
-    client = database().connect_db()
-    db = client["score"]
-    score = db["score"]
-    return list(score.find().sort("date", -1))
+    with database().connect_db() as client:
+        db = client["score"]
+        names = user_names_by_id(db)
+        games = list(db["score"].find({"date": {"$exists": True}, "scores": {"$type": "array"}}).sort("date", -1))
+        for game in games:
+            add_score_display_names(game, names)
+        return games
 
 
 def readOne(id):
     app.logger.debug("read one; mongodb....")
     app.logger.debug(id)
-    client = database().connect_db()
-    db = client["score"]
-    score = db["score"]
-    item = score.find_one({"_id": ObjectId(id)})
-    return item
+    with database().connect_db() as client:
+        db = client["score"]
+        game = db["score"].find_one({"_id": ObjectId(id)})
+        if game:
+            add_score_display_names(game, user_names_by_id(db))
+        return game
 
 
 def updateOne(json):
     app.logger.debug("update one; mongodb....")
-    client = database().connect_db()
-    db = client["score"]
-    score = db["score"]
-    app.logger.debug(json)
-    id = json["id"]
-    del json["id"]
-    json["date"] = dateutil.parser.parse(
-        json["date"])  # from string to ISODate
-    score.update_one({"_id": ObjectId(id)}, {"$set": json})
+    id = ObjectId(json.pop("id"))
+    json["date"] = dateutil.parser.parse(json["date"])
+    with database().connect_db() as client:
+        db = client["score"]
+        link_players(json.get("scores"), user_names_by_id(db))
+        db["score"].update_one({"_id": id}, {"$set": json})
     return {}
 
 
@@ -210,14 +212,12 @@ def store():
 
 
 def store_score(result):
-    client = database().connect_db()
-    db = client["score"]
-    score = db["score"]
-
-    result["date"] = dateutil.parser.parse(
-        result["date"])  # from string to ISODate
+    result["date"] = dateutil.parser.parse(result["date"])
     result["created_at"] = datetime.now()
-    score.insert_one(result)
+    with database().connect_db() as client:
+        db = client["score"]
+        link_players(result.get("scores"), user_names_by_id(db))
+        db["score"].insert_one(result)
 
 
 if __name__ == '__main__':

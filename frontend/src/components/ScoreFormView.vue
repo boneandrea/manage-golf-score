@@ -1,13 +1,11 @@
 <script setup>
-import { ref, watch, computed } from 'vue'
-import { HOLE, getPrize } from '@/utils/utils'
+import { computed, onMounted, ref, watch } from 'vue'
+import { HOLE } from '@/utils/utils'
 import { API_ROOT } from '@/utils/common'
 import ManualTable from './ManualTable.vue'
-import DateList from './DateList.vue'
+import ScoreUserSelect from './ScoreUserSelect.vue'
 const q = (s, root) => (root ? root.querySelector(s) : document.querySelector(s))
-const msg = '本日のスコア'
-const game = ref({})
-const peria_holes = ref([...Array(HOLE)].map((_, i) => null))
+const peria_holes = ref(Array(12).fill(null))
 const props = defineProps({
   data: Object({}),
 })
@@ -15,8 +13,36 @@ const spinner0 = ref(false)
 const spinner1 = ref(false)
 const edit_mode = ref('url')
 const rate = ref(1)
-console.log(import.meta.env.MODE)
-console.log(API_ROOT)
+const users = ref([])
+const usersLoading = ref(true)
+const usersError = ref('')
+const usersById = computed(() => new Map(users.value.map((user) => [user.id, user])))
+const nameKey = (name) => (typeof name === 'string' ? name.trim().replace(/[ \u3000]/g, '') : '')
+
+async function loadUsers() {
+  usersLoading.value = true
+  usersError.value = ''
+  try {
+    const response = await fetch(`${API_ROOT}/users`)
+    if (!response.ok) throw new Error('ユーザ一覧を取得できませんでした。')
+    const entries = await response.json()
+    users.value = entries.sort((a, b) => a.name.localeCompare(b.name, 'ja'))
+    selectMatchingUsers()
+  } catch {
+    usersError.value = 'ユーザ一覧を取得できませんでした。'
+  } finally {
+    usersLoading.value = false
+  }
+}
+
+function selectMatchingUsers() {
+  const idsByName = new Map(users.value.map((user) => [nameKey(user.name), user.id]))
+  for (const player of props.data.scores) {
+    if (!player.user_id) player.user_id = idsByName.get(nameKey(player.name)) ?? ''
+  }
+}
+
+onMounted(loadUsers)
 
 const page = () => {
   if (props.data._id) {
@@ -47,20 +73,21 @@ const remove = () => {
       spinner0.value = false
     })
 }
-watch(props, () => {
-  if (props.data._id) {
-    edit_mode.value = 'manual'
-  }
-  rate.value = props.data.rate || 1
-})
+watch(
+  () => props.data.scores,
+  () => {
+    if (props.data._id) edit_mode.value = 'manual'
+    rate.value = props.data.rate || 1
+    selectMatchingUsers()
+  },
+  { immediate: true },
+)
 
 const changeDate = (e) => (props.data.date = e)
-const collectPeriaHoles = () => {
-  const check = {}
-  peria_holes.value.forEach((e) => (check[e] = true))
-  return Object.keys(check).length === 12
-}
-const incompletedPeriaHoles = computed(() => peria_holes.value.filter((e) => parseInt(e) > 0).length < 12)
+const incompletePeriaHoles = computed(() => {
+  const holes = peria_holes.value
+  return new Set(holes).size !== 12 || holes.some((hole) => !Number.isInteger(hole) || hole < 1 || hole > HOLE)
+})
 const isDuplicated = (holeNo) => {
   let duplicated = false
   if (holeNo === '') return false
@@ -77,7 +104,7 @@ const inValidPeriaHole = (holeNo) => {
 
 const title = computed(() => (edit_mode.value === 'url' ? 'URLから取得' : '地獄の手動入力'))
 const fetchData = () => {
-  if (!collectPeriaHoles()) {
+  if (incompletePeriaHoles.value) {
     alert('新ペリホールを正しく指定してください')
     return
   }
@@ -87,7 +114,6 @@ const fetchData = () => {
   }
   const apiUrl = `${API_ROOT}/get`
   spinner0.value = true
-  members.value.splice(0, members.value.length)
   fetch(apiUrl, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -99,19 +125,22 @@ const fetchData = () => {
       return response.json()
     })
     .then((data) => {
-      game.value.course = data.course
-      game.value.date = new Date(data.date)
-      rate.value = data.rate
       if (data.status === 'error') {
-        throw new Error(data['reason'])
+        throw new Error(data.reason)
       }
-      data['scores'].forEach((scores) => {
-        scores.hdcp = calculateHDCP(scores)
-        members.value.push(scores)
+      props.data.course = data.course
+      props.data.date = new Date(data.date).toISOString().slice(0, 10)
+      props.data.par = data.hole_par ?? props.data.par
+      const players = data.scores.map((player) => {
+        const hdcp = calculateHDCP(player)
+        return { ...player, hdcp, net: player.gross - hdcp }
       })
-      spinner0.value = false
-      setNet()
-      sort()
+      players.sort((a, b) => a.net - b.net)
+      players.forEach((player, index) => {
+        player.point = players.length - index
+      })
+      props.data.rate = data.rate
+      props.data.scores = players
     })
     .catch((e) => {
       console.error(e)
@@ -143,12 +172,6 @@ const calculateHDCP = (scores) => {
 
   return Math.round((sum * 1.5 - 72) * 0.8 * 100) / 100
 }
-const setNet = () => {
-  members.value.forEach((e, i) => {
-    members.value[i]['net'] = members.value[i]['gross'] - members.value[i]['hdcp']
-  })
-}
-
 const changeNearPin = (e, i, nearPinIndex) => {
   if (nearPinIndex === 0) props.data.scores[i].near0 = true
   if (nearPinIndex === 1) props.data.scores[i].near1 = true
@@ -173,61 +196,26 @@ const dragEnter = (index) => {
   dragIndex.value = index
 }
 
-const changeEdit = (e) => (edit_mode.value = e.target.value)
-
-const create_data = (scores, par, nearpin) => {
-  return scores.map((s) => {
-    const personal_scores = s.score.map((ss, index) => ({
-      hole: index + 1,
-      prize: getPrize(par[index], ss),
-      score: ss,
-    }))
-    const data = {
-      name: s.name,
-      score: personal_scores,
-      gross: s.gross,
-      hdcp: 0,
-      net: 999,
-      point: 999,
-    }
-    data.hdcp = calculateHDCP(data)
-    members.value.push(data)
-  })
-}
-const reset = () => {
-  members.value.splice(0)
-}
-function updateManualData(score, par, courseInfo) {
-  return
-  game.value.course = courseInfo.name
-  game.value.date = new Date(courseInfo.date)
-  members.value.splice(0)
-  const data = create_data(score, par)
-  setNet()
-  if (!game.value.date) game.value.date = new Date()
-  sort()
-}
-
-function changeRate(v) {
-  rate.value = v
-}
 function send() {
-  if (!confirm('送信してよいですか？')) return
-  if (!props.data.scores[0].point) {
+  if (props.data.scores.some((player) => !usersById.value.has(player.user_id))) {
+    alert('各行のユーザを選択してください。')
+    return
+  }
+  if (!props.data.scores[0]?.point) {
     alert('ポイントが入っていません。Sortを押してください。')
     return
   }
+  if (!confirm('送信してよいですか？')) return
   const content = {
     course: props.data.course,
     date: props.data.date,
     par: props.data.par,
-    scores: props.data.scores,
+    scores: props.data.scores.map(({ name, ...player }) => player),
     rate: rate.value,
   }
   if (props.data._id) {
     content.id = props.data._id.$oid
   }
-  console.log(content)
   const apiUrl = props.data._id ? `${API_ROOT}/update` : `${API_ROOT}/store`
 
   spinner1.value = true
@@ -257,11 +245,14 @@ const setPeriaHoles = (holes) => {
   peria_holes.value.splice(0)
   holes.forEach((h) => peria_holes.value.push(h))
 }
-const today = new Date()
 </script>
 <template>
   <div>
     <h1 class="green">スコア{{ page() }}</h1>
+    <div v-if="usersError" class="alert alert-danger" role="alert">
+      {{ usersError }}
+      <button type="button" class="btn btn-sm btn-light ml-2" @click="loadUsers">再試行</button>
+    </div>
     <p>
       <a href="./pdf">download pdf(できてない)</a>
     </p>
@@ -317,11 +308,7 @@ const today = new Date()
             <input class="form-control" type="url" id="url" placeholder="スコアのURL" autofocus />
           </div>
           <div class="col">
-            <button
-              class="btn btn-primary"
-              @click="fetchData"
-              :disabled="incompletedPeriaHoles || spinner0 || spinner1"
-            >
+            <button class="btn btn-primary" @click="fetchData" :disabled="incompletePeriaHoles || spinner0 || spinner1">
               データ取得
             </button>
           </div>
@@ -332,12 +319,11 @@ const today = new Date()
       </div>
       <div class="tab-pane mt-2" :class="{ active: edit_mode === 'manual' }" v-if="edit_mode === 'manual'">
         <ManualTable
-          @update-manual-data="updateManualData"
-          @reset-manual-data="reset"
           @set-peria-holes="setPeriaHoles"
           @change-date="changeDate"
           :peria_holes="peria_holes"
           :score="data"
+          :users="users"
         />
       </div>
     </div>
@@ -362,7 +348,7 @@ const today = new Date()
       <thead>
         <tr>
           <th>順位</th>
-          <th>name</th>
+          <th>名前</th>
           <th>ニアピン1-9</th>
           <th>ニアピン10-18</th>
           <th>gross</th>
@@ -380,7 +366,7 @@ const today = new Date()
         >
           <td>{{ index + 1 }}</td>
           <td>
-            <input class="form-control responsive" type="text" style="min-width: 10em" v-model="score.name" />
+            <ScoreUserSelect v-model="score.user_id" :users="users" :legacy-name="score.name" />
           </td>
           <td>
             <input type="checkbox" @change="changeNearPin(e, index, 0)" :checked="score.near0" />
@@ -399,12 +385,12 @@ const today = new Date()
     </table>
     <p>やること：</p>
     <ol>
-      <li>名前修正</li>
+      <li>ユーザを選択</li>
       <li>ニアピン設定</li>
     </ol>
     <div class="form-group row upload">
       <div class="col">
-        <button class="btn btn-primary" @click="send">
+        <button class="btn btn-primary" :disabled="usersLoading || !!usersError || spinner1" @click="send">
           <i class="bi bi-cloud-upload"></i>
           送信
         </button>
