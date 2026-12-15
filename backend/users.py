@@ -94,8 +94,11 @@ def user_detail(user_id):
         values["updated_at"] = datetime.now(timezone.utc)
 
     with database().connect_db() as client:
-        users = client["score"]["user"]
+        db = client["score"]
+        users = db["user"]
         if request.method == "DELETE":
+            if db["score"].find_one({"scores.user_id": str(criteria["_id"])}, {"_id": 1}):
+                return jsonify(error="スコアに紐づいているユーザは削除できません。"), 409
             if users.delete_one(criteria).deleted_count:
                 return "", 204
             return jsonify(error="ユーザが見つかりません。"), 404
