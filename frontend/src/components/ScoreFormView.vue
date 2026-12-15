@@ -3,7 +3,6 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { HOLE } from '@/utils/utils'
 import { API_ROOT } from '@/utils/common'
 import ManualTable from './ManualTable.vue'
-import ScoreUserSelect from './ScoreUserSelect.vue'
 const q = (s, root) => (root ? root.querySelector(s) : document.querySelector(s))
 const peria_holes = ref(Array(12).fill(null))
 const props = defineProps({
@@ -365,9 +364,7 @@ const setPeriaHoles = (holes) => {
           @dragenter="dragEnter(index)"
         >
           <td>{{ index + 1 }}</td>
-          <td>
-            <ScoreUserSelect v-model="score.user_id" :users="users" :legacy-name="score.name" />
-          </td>
+          <td>{{ usersById.get(score.user_id)?.name ?? score.name }}</td>
           <td>
             <input type="checkbox" @change="changeNearPin(e, index, 0)" :checked="score.near0" />
             <input type="checkbox" @change="changeNearPin(e, index, 1)" :checked="score.near1" />
