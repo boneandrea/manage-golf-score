@@ -1,8 +1,10 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { HOLE } from '@/utils/utils'
 import { API_ROOT } from '@/utils/common'
 import ManualTable from './ManualTable.vue'
+const router = useRouter()
 const q = (s, root) => (root ? root.querySelector(s) : document.querySelector(s))
 const peria_holes = ref(Array(12).fill(null))
 const props = defineProps({
@@ -62,12 +64,11 @@ const remove = () => {
     body: JSON.stringify({}),
   })
     .then((response) => {
-      return response.json()
-    })
-    .then((data) => {
+      if (!response.ok) throw new Error('スコアを削除できませんでした。')
       alert('削除しました')
-      window.location.reload()
+      return router.replace('/new')
     })
+    .catch((error) => alert(error.message))
     .finally(() => {
       spinner0.value = false
     })
