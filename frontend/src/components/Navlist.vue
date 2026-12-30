@@ -17,7 +17,7 @@
           <i class="nav-icon bi bi-clock-history" aria-hidden="true"></i>過去データ修正
         </button>
         <div v-show="showList" id="past-scores">
-          <DateList :date-list="dateList" @receive="recv" />
+          <DateList :date-list="dateList" />
         </div>
       </li>
       <li class="nav-item">
@@ -81,7 +81,6 @@
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import DateList from './DateList.vue'
 import { API_ROOT } from '@/utils/common'
-import { HOLE } from '@/utils/utils'
 
 const emit = defineEmits(['receive', 'loading'])
 const showList = ref(false)
@@ -119,14 +118,6 @@ const updateRanking = (e) => {
   }
 }
 
-const recv = (data) => {
-  // 古いデータはpar情報を持たない
-  if (!data.par) {
-    console.log('set par: default')
-    data.par = [...Array(HOLE)].map((_, i) => null)
-  }
-  emit('receive', data)
-}
 const newScore = () => {
   showList.value = false
   dateList.value.splice(0)

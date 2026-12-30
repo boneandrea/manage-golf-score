@@ -12,7 +12,7 @@ echo "server {
 	auth_basic \"Restricted\";
 	auth_basic_user_file /etc/nginx/.htpasswd;
 
-	location ~ ^/(new|hdcp|users)/?$ {
+	location ~ ^/(new|hdcp|users|edit/[^/]+)/?$ {
 		try_files /index.html =404;
 	}
 

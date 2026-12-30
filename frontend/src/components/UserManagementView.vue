@@ -9,14 +9,18 @@ const users = ref([])
 const sortField = ref(null)
 const sortDirection = ref('ascending')
 const nameCollator = new Intl.Collator('ja')
+const compareUsers = {
+  name: (a, b) => nameCollator.compare(a.name, b.name),
+  hdcp: (a, b) => a.hdcp - b.hdcp,
+  created_at: (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
+  updated_at: (a, b) => Date.parse(a.updated_at) - Date.parse(b.updated_at),
+}
 const sortedUsers = computed(() => {
   if (!sortField.value) return users.value
 
   const direction = sortDirection.value === 'ascending' ? 1 : -1
-  return [...users.value].sort((a, b) => {
-    const comparison = sortField.value === 'name' ? nameCollator.compare(a.name, b.name) : a.hdcp - b.hdcp
-    return comparison * direction
-  })
+  const compare = compareUsers[sortField.value]
+  return [...users.value].sort((a, b) => compare(a, b) * direction)
 })
 
 function sortBy(field) {
@@ -170,8 +174,24 @@ onMounted(loadUsers)
                 HDCP <span aria-hidden="true">{{ sortIndicator('hdcp') }}</span>
               </button>
             </th>
-            <th scope="col">作成日時</th>
-            <th scope="col">更新日時</th>
+            <th scope="col" :aria-sort="sortField === 'created_at' ? sortDirection : undefined">
+              <button
+                type="button"
+                class="btn btn-link btn-sm p-0 text-reset font-weight-bold"
+                @click="sortBy('created_at')"
+              >
+                作成日時 <span aria-hidden="true">{{ sortIndicator('created_at') }}</span>
+              </button>
+            </th>
+            <th scope="col" :aria-sort="sortField === 'updated_at' ? sortDirection : undefined">
+              <button
+                type="button"
+                class="btn btn-link btn-sm p-0 text-reset font-weight-bold"
+                @click="sortBy('updated_at')"
+              >
+                更新日時 <span aria-hidden="true">{{ sortIndicator('updated_at') }}</span>
+              </button>
+            </th>
             <th scope="col">操作</th>
           </tr>
         </thead>

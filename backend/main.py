@@ -71,9 +71,11 @@ def download():
 
 # 過去データ読み取り
 @app.route('/api/findOne/<id>', methods=["GET"])
-@cross_origin(origins=[FRONTEND, "http://localhost:8003/"], methods=["GET"])
+@cross_origin(origins=[FRONTEND, "http://localhost:8003"], methods=["GET"])
 def findOne(id):
-    item = readOne(id)
+    item = readOne(id) if ObjectId.is_valid(id) else None
+    if item is None:
+        return jsonify(error="指定された試合のスコアが見つかりません。"), 404
     return dumps(item, default=str)
 
 
