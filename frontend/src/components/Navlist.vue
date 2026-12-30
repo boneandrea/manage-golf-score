@@ -56,11 +56,6 @@
         >
       </li>
       <li class="nav-item">
-        <RouterLink to="/hdcp" class="nav-link" active-class="active"
-          ><i class="nav-icon bi bi-people" aria-hidden="true"></i>HDCP管理</RouterLink
-        >
-      </li>
-      <li class="nav-item">
         <RouterLink to="/users" class="nav-link" active-class="active"
           ><i class="nav-icon bi bi-person-gear" aria-hidden="true"></i>ユーザ管理</RouterLink
         >
