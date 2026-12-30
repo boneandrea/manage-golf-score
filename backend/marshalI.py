@@ -60,6 +60,7 @@ class marshalI(base_score):
             "course": course,
             "date": date,
             "par": sum(par),
+            "hole_par": par,
             "scores": []
         }
         num_player = len(tr)-1

@@ -1,0 +1,34 @@
+def score_name_key(name):
+    if not isinstance(name, str):
+        return ""
+    return name.strip().replace(" ", "").replace("\u3000", "")
+
+
+def user_names_by_id(db):
+    return {str(user["_id"]): user["name"] for user in db["user"].find({}, {"name": 1})}
+
+
+def user_ids_by_name(names):
+    return {score_name_key(name): user_id for user_id, name in names.items()}
+
+
+def add_score_display_names(game, names):
+    for player in game.get("scores") or []:
+        user_id = player.get("user_id")
+        if user_id in names:
+            player["name"] = names[user_id]
+
+
+def link_players(players, names):
+    if not isinstance(players, list):
+        raise ValueError("スコアを指定してください。")
+
+    ids_by_name = user_ids_by_name(names)
+    for index, player in enumerate(players, start=1):
+        if not isinstance(player, dict):
+            raise ValueError(f"{index}行目のスコア形式が正しくありません。")
+        user_id = player.get("user_id") or ids_by_name.get(score_name_key(player.get("name")))
+        if not isinstance(user_id, str) or user_id not in names:
+            raise ValueError(f"{index}行目のユーザを選択してください。")
+        player["user_id"] = user_id
+        player.pop("name", None)
