@@ -1,5 +1,7 @@
 """Copy HDCP members into the user collection."""
 
+import argparse
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -7,15 +9,19 @@ from pathlib import Path
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from database import database
+from dotenv import load_dotenv
+from pymongo import MongoClient
 from users import MAX_SAFE_INTEGER
 
 
-def migrate_members():
-    with database().connect_db() as client:
+def migrate_members(uri, *, dry_run=False):
+    with MongoClient(uri) as client:
         db = client["score"]
         users = db["user"]
-        users.create_index("name", unique=True)
+        if dry_run:
+            known_names = set(users.distinct("name"))
+        else:
+            users.create_index("name", unique=True)
 
         now = datetime.now(timezone.utc)
         registered = 0
@@ -37,6 +43,14 @@ def migrate_members():
                 ):
                     raise ValueError(f"HDCP member {member['_id']} has an invalid HDCP")
 
+                if dry_run:
+                    if name in known_names:
+                        existing += 1
+                    else:
+                        known_names.add(name)
+                        registered += 1
+                    continue
+
                 result = users.update_one(
                     {"name": name},
                     {
@@ -53,8 +67,25 @@ def migrate_members():
                 else:
                     registered += 1
 
-    print(f"登録: {registered}件 / 登録済み: {existing}件")
+    label = "登録予定" if dry_run else "登録"
+    print(f"{label}: {registered}件 / 登録済み: {existing}件")
 
 
 if __name__ == "__main__":
-    migrate_members()
+    parser = argparse.ArgumentParser(description=__doc__)
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--staging", action="store_true", help="STAGING_MONGODB_URI を使用")
+    target.add_argument("--production", action="store_true", help="PROD_MONGODB_URI を使用")
+    parser.add_argument("--dry-run", action="store_true", help="書き込まずに件数を確認")
+    args = parser.parse_args()
+    load_dotenv()
+    key = "STAGING_MONGODB_URI" if args.staging else "PROD_MONGODB_URI"
+    uri = os.getenv(key, "").strip()
+    if not uri.startswith(("mongodb://", "mongodb+srv://")):
+        parser.error(f"{key} に MongoDB URI を設定してください。")
+    if args.staging and uri == os.getenv("PROD_MONGODB_URI", "").strip():
+        parser.error("staging と本番の接続先が同じです。")
+    if args.production and not args.dry_run:
+        if input("本番の score.user に書き込みます。続行するには production と入力: ") != "production":
+            sys.exit("中止しました。")
+    migrate_members(uri, dry_run=args.dry_run)
