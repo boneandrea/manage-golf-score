@@ -1,0 +1,16 @@
+name: Restrict PR to master
+
+on:
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  check-source-branch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check if source branch is staging
+        if: github.head_ref != 'staging'
+        run: |
+          echo "Error: masterブランチへのPRはstagingブランチからのみ許可されています。"
+          exit 1
