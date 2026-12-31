@@ -97,8 +97,11 @@ def user_detail(user_id):
         db = client["score"]
         users = db["user"]
         if request.method == "DELETE":
-            if db["score"].find_one({"scores.user_id": str(criteria["_id"])}, {"_id": 1}):
-                return jsonify(error="スコアに紐づいているユーザは削除できません。"), 409
+            user_id = str(criteria["_id"])
+            if db["score"].find_one(
+                {"$or": [{"scores.user_id": user_id}, {"dinner": user_id}]}, {"_id": 1}
+            ):
+                return jsonify(error="スコアまたは飲み会に紐づいているユーザは削除できません。"), 409
             if users.delete_one(criteria).deleted_count:
                 return "", 204
             return jsonify(error="ユーザが見つかりません。"), 404

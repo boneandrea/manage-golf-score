@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { HOLE, getPrize } from '@/utils/utils'
 import { API_ROOT } from '@/utils/common'
 import ManualTable from './ManualTable.vue'
+import ScoreUserSelect from './ScoreUserSelect.vue'
 const router = useRouter()
 const q = (s, root) => (root ? root.querySelector(s) : document.querySelector(s))
 const peria_holes = ref(Array(12).fill(null))
@@ -18,7 +19,29 @@ const users = ref([])
 const usersLoading = ref(true)
 const usersError = ref('')
 const usersById = computed(() => new Map(users.value.map((user) => [user.id, user])))
+const dinnerUserId = ref('')
+const dinnerAttendees = ref(new Set())
+const dinnerPlayers = computed(() => {
+  const roundPlayers = new Map(props.data.scores.map((player) => [player.user_id, player]))
+  return [...dinnerAttendees.value].map((id) => ({
+    id,
+    name: usersById.value.get(id)?.name || roundPlayers.get(id)?.name || id,
+  }))
+})
+const availableDinnerUsers = computed(() => users.value.filter((user) => !dinnerAttendees.value.has(user.id)))
+const canRegisterDinnerUser = computed(
+  () =>
+    !usersLoading.value &&
+    !usersError.value &&
+    availableDinnerUsers.value.some((user) => user.id === dinnerUserId.value),
+)
 const nameKey = (name) => (typeof name === 'string' ? name.trim().replace(/[ \u3000]/g, '') : '')
+
+function registerDinnerUser() {
+  if (!canRegisterDinnerUser.value) return
+  dinnerAttendees.value.add(dinnerUserId.value)
+  dinnerUserId.value = ''
+}
 
 async function loadUsers() {
   usersLoading.value = true
@@ -38,8 +61,11 @@ async function loadUsers() {
 
 function selectMatchingUsers() {
   const idsByName = new Map(users.value.map((user) => [nameKey(user.name), user.id]))
+  const useLegacyDinner = !Array.isArray(props.data.dinner)
   for (const player of props.data.scores) {
-    if (!player.user_id) player.user_id = idsByName.get(nameKey(player.name)) ?? ''
+    if (player.user_id) continue
+    player.user_id = idsByName.get(nameKey(player.name)) ?? ''
+    if (useLegacyDinner && player.user_id && player.dinner === true) dinnerAttendees.value.add(player.user_id)
   }
 }
 
@@ -74,11 +100,16 @@ const remove = () => {
     })
 }
 watch(
-  () => props.data.scores,
-  () => {
+  [() => props.data.scores, () => props.data.dinner],
+  ([scores, dinner]) => {
+    dinnerUserId.value = ''
     if (props.data._id) edit_mode.value = 'manual'
     rate.value = props.data.rate || 1
     selectMatchingUsers()
+    const savedAttendees = Array.isArray(dinner)
+      ? dinner
+      : scores.filter((player) => player.dinner === true && player.user_id).map((player) => player.user_id)
+    dinnerAttendees.value = new Set(savedAttendees)
   },
   { immediate: true },
 )
@@ -209,7 +240,7 @@ function prepareScoresForSending() {
     throw new Error('選手のスコアを入力してください。')
   }
 
-  return props.data.scores.map(({ name, ...player }, index) => {
+  return props.data.scores.map(({ name, dinner, ...player }, index) => {
     const label = usersById.value.get(player.user_id)?.name || name || `${index + 1}行目`
     const entries = player.score ?? []
     const byHole = new Map(entries.filter(Boolean).map((entry) => [Number(entry.hole), entry]))
@@ -256,6 +287,7 @@ function send() {
     par: props.data.par,
     scores,
     rate: rate.value,
+    dinner: [...dinnerAttendees.value],
   }
   if (props.data._id) {
     content.id = props.data._id.$oid
@@ -372,59 +404,113 @@ const setPeriaHoles = (holes) => {
       </div>
     </div>
     <hr />
-    <h2 class="green">RESULT</h2>
-    <h3 v-if="data.date" class="green">[{{ data.course }}] / {{ data.date }}</h3>
-    <div class="container">
-      <div class="form-check">
-        <input id="flexRadioDefault1" v-model="rate" class="form-check-input" name="rate" type="radio" value="1" />
-        <label class="form-check-label" for="flexRadioDefault1"> 1倍 </label>
+    <div class="result-tables mb-3">
+      <div class="result-scores">
+        <h2 id="result-heading" class="green">RESULT</h2>
+        <h3 v-if="data.date" class="green">[{{ data.course }}] / {{ data.date }}</h3>
+        <div class="container">
+          <div class="form-check">
+            <input id="flexRadioDefault1" v-model="rate" class="form-check-input" name="rate" type="radio" value="1" />
+            <label class="form-check-label" for="flexRadioDefault1"> 1倍 </label>
+          </div>
+          <div class="form-check">
+            <input id="flexRadioDefault2" v-model="rate" class="form-check-input" type="radio" name="rate" value="2" />
+            <label class="form-check-label" for="flexRadioDefault2"> 2倍 </label>
+          </div>
+          <div class="form-check">
+            <input id="flexRadioDefault3" v-model="rate" class="form-check-input" type="radio" value="3" name="rate" />
+            <label class="form-check-label" for="flexRadioDefault3"> 3倍 </label>
+          </div>
+        </div>
+        <table
+          class="table table-sm table-striped table-bordered mb-0 result-score-table"
+          aria-labelledby="result-heading"
+        >
+          <thead>
+            <tr>
+              <th>順位</th>
+              <th>名前</th>
+              <th title="ニアピン1-9">ニアピン1-9</th>
+              <th title="ニアピン10-18">ニアピン10-18</th>
+              <th>gross</th>
+              <th>HDCP</th>
+              <th>NET</th>
+              <th title="獲得ポイント">獲得ポイント</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="(score, index) in data.scores"
+              :draggable="true"
+              @dragstart="dragStart(index)"
+              @dragenter="dragEnter(index)"
+            >
+              <td>{{ index + 1 }}</td>
+              <td :title="usersById.get(score.user_id)?.name ?? score.name">
+                {{ usersById.get(score.user_id)?.name ?? score.name }}
+              </td>
+              <td>
+                <div class="result-nearpins">
+                  <input type="checkbox" @change="changeNearPin(e, index, 0)" :checked="score.near0" />
+                  <input type="checkbox" @change="changeNearPin(e, index, 1)" :checked="score.near1" />
+                </div>
+              </td>
+              <td>
+                <div class="result-nearpins">
+                  <input type="checkbox" @change="changeNearPin(e, index, 2)" :checked="score.near2" />
+                  <input type="checkbox" @change="changeNearPin(e, index, 3)" :checked="score.near3" />
+                </div>
+              </td>
+              <td :title="score.gross">{{ score.gross }}</td>
+              <td :title="score.hdcp">{{ score.hdcp }}</td>
+              <td :title="score.net">{{ score.net }}</td>
+              <td :title="score.point">{{ score.point }}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-      <div class="form-check">
-        <input id="flexRadioDefault2" v-model="rate" class="form-check-input" type="radio" name="rate" value="2" />
-        <label class="form-check-label" for="flexRadioDefault2"> 2倍 </label>
-      </div>
-      <div class="form-check">
-        <input id="flexRadioDefault3" v-model="rate" class="form-check-input" type="radio" value="3" name="rate" />
-        <label class="form-check-label" for="flexRadioDefault3"> 3倍 </label>
+      <div class="dinner-list">
+        <h2 id="dinner-heading" class="green">飲み会参加リスト</h2>
+        <form class="d-flex align-items-center mb-2" @submit.prevent="registerDinnerUser">
+          <ScoreUserSelect
+            v-model="dinnerUserId"
+            :users="availableDinnerUsers"
+            :disabled="usersLoading || !!usersError || !availableDinnerUsers.length"
+            aria-label="飲み会の参加ユーザ"
+            class="dinner-user-select mr-2"
+          />
+          <button type="submit" class="btn btn-primary text-nowrap" :disabled="!canRegisterDinnerUser">登録</button>
+        </form>
+        <div class="table-responsive">
+          <table class="table table-striped table-bordered mb-0" aria-labelledby="dinner-heading">
+            <thead>
+              <tr>
+                <th scope="col">名前</th>
+                <th scope="col" class="text-center">削除</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="player in dinnerPlayers" :key="player.id">
+                <td>{{ player.name }}</td>
+                <td class="text-center">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-danger"
+                    :aria-label="`${player.name}を飲み会参加リストから削除`"
+                    @click="dinnerAttendees.delete(player.id)"
+                  >
+                    削除
+                  </button>
+                </td>
+              </tr>
+              <tr v-if="!dinnerPlayers.length">
+                <td colspan="2" class="text-muted">参加者は未登録です</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
-    <table class="table table-striped table-bordered">
-      <thead>
-        <tr>
-          <th>順位</th>
-          <th>名前</th>
-          <th>ニアピン1-9</th>
-          <th>ニアピン10-18</th>
-          <th>gross</th>
-          <th>HDCP</th>
-          <th>NET</th>
-          <th>獲得ポイント</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr
-          v-for="(score, index) in data.scores"
-          :draggable="true"
-          @dragstart="dragStart(index)"
-          @dragenter="dragEnter(index)"
-        >
-          <td>{{ index + 1 }}</td>
-          <td>{{ usersById.get(score.user_id)?.name ?? score.name }}</td>
-          <td>
-            <input type="checkbox" @change="changeNearPin(e, index, 0)" :checked="score.near0" />
-            <input type="checkbox" @change="changeNearPin(e, index, 1)" :checked="score.near1" />
-          </td>
-          <td class="col-xs-6">
-            <input type="checkbox" @change="changeNearPin(e, index, 2)" :checked="score.near2" />
-            <input type="checkbox" @change="changeNearPin(e, index, 3)" :checked="score.near3" />
-          </td>
-          <td>{{ score.gross }}</td>
-          <td>{{ score.hdcp }}</td>
-          <td>{{ score.net }}</td>
-          <td>{{ score.point }}</td>
-        </tr>
-      </tbody>
-    </table>
     <p>やること：</p>
     <ol>
       <li>ユーザを選択</li>
@@ -497,5 +583,76 @@ h1 {
 }
 .upload .btn {
   width: 200px;
+}
+.result-tables {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 1rem 1.5rem;
+}
+.result-scores {
+  flex: 0 1 auto;
+  min-width: min-content;
+}
+.result-score-table {
+  width: 100%;
+}
+.result-score-table th,
+.result-score-table td {
+  padding-inline: 0.25rem;
+  white-space: nowrap;
+  font-size: clamp(0.7rem, 1.95cqi, 1rem);
+}
+.result-nearpins {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.25rem;
+}
+@media (max-width: 991.98px) and (hover: none) {
+  .result-scores {
+    container-type: inline-size;
+    flex-basis: 100%;
+    min-width: 0;
+  }
+  .result-score-table {
+    table-layout: fixed;
+  }
+  .result-score-table th,
+  .result-score-table td {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: clamp(0.625rem, 2.35cqi, 1rem);
+  }
+  .result-score-table th:first-child {
+    width: 7%;
+  }
+  .result-score-table th:nth-child(2) {
+    width: 19%;
+  }
+  .result-score-table th:nth-child(3),
+  .result-score-table th:last-child {
+    width: 16%;
+  }
+  .result-score-table th:nth-child(4) {
+    width: 18%;
+  }
+  @container (max-width: 20rem) {
+    .result-score-table th,
+    .result-score-table td {
+      padding-inline: 0.125rem;
+    }
+    .result-nearpins {
+      gap: 0.125rem;
+    }
+  }
+}
+.dinner-list {
+  flex: 0 1 16rem;
+  min-width: 0;
+}
+.dinner-user-select {
+  min-width: 0;
 }
 </style>

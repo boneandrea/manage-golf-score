@@ -29,10 +29,6 @@ const changeHdcp = (index) => {
   target.net = (Math.round((target.gross - parseFloat(target.hdcp)) * 10) / 10).toFixed(1)
 }
 
-const helpNearpin = () => {
-  alert('ニアピンはRESULT画面で設定してください')
-}
-
 const dump = (player_index, hole_index, s) => {
   const target = score.value.score.scores[player_index]
   target.gross = target.score.reduce(function (sum, element) {
@@ -171,7 +167,6 @@ onMounted(() => {
         <i class="bi bi-plus-circle"></i> Add Player
       </button>
       <button type="button" class="btn btn-primary mx-2" @click="sort"><i class="bi bi-sort-down"></i> Sort</button>
-      <button type="button" class="btn btn-info mx-2" @click="helpNearpin">Set ニアピンホール</button>
     </div>
     <hr />
     <p>やること：</p>
