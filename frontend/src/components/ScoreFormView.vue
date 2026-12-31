@@ -502,7 +502,7 @@ const setPeriaHoles = (holes) => {
         </div>
         <div class="dinner-list">
           <div>
-            <h2 id="dinner-heading" class="green">飲み会参加リスト</h2>
+            <h2 id="dinner-heading" class="green">飲み会参加({{ dinnerAttendees.size }})</h2>
             <select
               :disabled="usersLoading || !!usersError || !availableDinnerUsers.length"
               aria-label="飲み会の参加ユーザ"
