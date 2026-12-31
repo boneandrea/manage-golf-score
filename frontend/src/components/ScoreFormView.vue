@@ -209,31 +209,33 @@ function prepareScoresForSending() {
     throw new Error('選手のスコアを入力してください。')
   }
 
-  const scores = props.data.scores.map(({ name, ...player }, index) => {
+  return props.data.scores.map(({ name, ...player }, index) => {
     const label = usersById.value.get(player.user_id)?.name || name || `${index + 1}行目`
     const entries = player.score ?? []
     const byHole = new Map(entries.filter(Boolean).map((entry) => [Number(entry.hole), entry]))
-    const score = par.map((holePar, holeIndex) => {
+    const prizes = par.map((holePar, holeIndex) => {
       const hole = holeIndex + 1
       const entry = byHole.get(hole)
       const strokes = Number(entry?.score)
       if (!Number.isSafeInteger(strokes) || strokes < 1) {
         throw new Error(`${label}の${hole}番ホールのスコアを入力してください。`)
       }
-      return { ...entry, prize: getPrize(holePar, strokes) }
+      return getPrize(holePar, strokes)
     })
     if (entries.length !== HOLE) {
       throw new Error(`${label}のスコアは18ホール分を入力してください。`)
     }
-    return { ...player, score }
+    return {
+      ...player,
+      score: entries.map((entry) => ({ ...entry, prize: prizes[Number(entry.hole) - 1] })),
+    }
   })
-  return { par, scores }
 }
 
 function send() {
-  let prepared
+  let scores
   try {
-    prepared = prepareScoresForSending()
+    scores = prepareScoresForSending()
   } catch (error) {
     alert(error.message)
     return
@@ -251,7 +253,8 @@ function send() {
   const content = {
     course: props.data.course,
     date: props.data.date,
-    ...prepared,
+    par: props.data.par,
+    scores,
     rate: rate.value,
   }
   if (props.data._id) {
