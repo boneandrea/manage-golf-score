@@ -1,3 +1,6 @@
+import re
+
+
 def score_name_key(name):
     if not isinstance(name, str):
         return ""
@@ -17,6 +20,23 @@ def add_score_display_names(game, names):
         user_id = player.get("user_id")
         if user_id in names:
             player["name"] = names[user_id]
+
+
+def game_uses_user(games, user):
+    user_id = str(user["_id"])
+    references = [{"scores.user_id": user_id}, {"dinner": user_id}]
+    legacy_name = score_name_key(user["name"])
+    if legacy_name:
+        name_pattern = "[ \u3000]*".join(map(re.escape, legacy_name))
+        references.append({
+            "scores": {
+                "$elemMatch": {
+                    "user_id": {"$in": [None, ""]},
+                    "name": {"$regex": rf"^[\s　]*{name_pattern}[\s　]*$"},
+                }
+            }
+        })
+    return games.find_one({"$or": references}, {"_id": 1}) is not None
 
 
 def link_players(players, names):

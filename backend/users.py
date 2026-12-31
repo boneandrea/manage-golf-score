@@ -8,6 +8,7 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from database import database
+from score_users import game_uses_user
 
 
 module_users = Blueprint("users", __name__, url_prefix="/api/users")
@@ -106,10 +107,10 @@ def user_detail(user_id):
         db = client["score"]
         users = db["user"]
         if request.method == "DELETE":
-            user_id = str(criteria["_id"])
-            if db["score"].find_one(
-                {"$or": [{"scores.user_id": user_id}, {"dinner": user_id}]}, {"_id": 1}
-            ):
+            user = users.find_one(criteria, {"name": 1})
+            if user is None:
+                return jsonify(error="ユーザが見つかりません。"), 404
+            if game_uses_user(db["score"], user):
                 return jsonify(error="スコアまたは飲み会に紐づいているユーザは削除できません。"), 409
             if users.delete_one(criteria).deleted_count:
                 return "", 204
