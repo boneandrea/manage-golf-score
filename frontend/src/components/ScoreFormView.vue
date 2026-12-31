@@ -4,7 +4,6 @@ import { useRouter } from 'vue-router'
 import { HOLE, getPrize } from '@/utils/utils'
 import { API_ROOT } from '@/utils/common'
 import ManualTable from './ManualTable.vue'
-import ScoreUserSelect from './ScoreUserSelect.vue'
 const router = useRouter()
 const q = (s, root) => (root ? root.querySelector(s) : document.querySelector(s))
 const peria_holes = ref(Array(12).fill(null))
@@ -19,7 +18,6 @@ const users = ref([])
 const usersLoading = ref(true)
 const usersError = ref('')
 const usersById = computed(() => new Map(users.value.map((user) => [user.id, user])))
-const dinnerUserId = ref('')
 const dinnerAttendees = ref(new Set())
 const dinnerPlayers = computed(() => {
   const roundPlayers = new Map(props.data.scores.map((player) => [player.user_id, player]))
@@ -29,18 +27,13 @@ const dinnerPlayers = computed(() => {
   }))
 })
 const availableDinnerUsers = computed(() => users.value.filter((user) => !dinnerAttendees.value.has(user.id)))
-const canRegisterDinnerUser = computed(
-  () =>
-    !usersLoading.value &&
-    !usersError.value &&
-    availableDinnerUsers.value.some((user) => user.id === dinnerUserId.value),
-)
 const nameKey = (name) => (typeof name === 'string' ? name.trim().replace(/[ \u3000]/g, '') : '')
 
-function registerDinnerUser() {
-  if (!canRegisterDinnerUser.value) return
-  dinnerAttendees.value.add(dinnerUserId.value)
-  dinnerUserId.value = ''
+function addDinnerAttendee(event) {
+  const select = event.currentTarget
+  const userId = select.value
+  if (usersById.value.has(userId)) dinnerAttendees.value.add(userId)
+  select.value = ''
 }
 
 async function loadUsers() {
@@ -102,7 +95,6 @@ const remove = () => {
 watch(
   [() => props.data.scores, () => props.data.dinner],
   ([scores, dinner]) => {
-    dinnerUserId.value = ''
     if (props.data._id) edit_mode.value = 'manual'
     rate.value = props.data.rate || 1
     selectMatchingUsers()
@@ -471,16 +463,15 @@ const setPeriaHoles = (holes) => {
       </div>
       <div class="dinner-list">
         <h2 id="dinner-heading" class="green">飲み会参加リスト</h2>
-        <form class="d-flex align-items-center mb-2" @submit.prevent="registerDinnerUser">
-          <ScoreUserSelect
-            v-model="dinnerUserId"
-            :users="availableDinnerUsers"
-            :disabled="usersLoading || !!usersError || !availableDinnerUsers.length"
-            aria-label="飲み会の参加ユーザ"
-            class="dinner-user-select mr-2"
-          />
-          <button type="submit" class="btn btn-primary text-nowrap" :disabled="!canRegisterDinnerUser">登録</button>
-        </form>
+        <select
+          :disabled="usersLoading || !!usersError || !availableDinnerUsers.length"
+          aria-label="飲み会の参加ユーザ"
+          class="custom-select dinner-user-select mb-2"
+          @change="addDinnerAttendee"
+        >
+          <option value="" disabled selected>ユーザを選択</option>
+          <option v-for="user in availableDinnerUsers" :key="user.id" :value="user.id">{{ user.name }}</option>
+        </select>
         <div class="table-responsive">
           <table class="table table-striped table-bordered mb-0" aria-labelledby="dinner-heading">
             <thead>
@@ -654,5 +645,6 @@ h1 {
 }
 .dinner-user-select {
   min-width: 0;
+  min-height: 44px;
 }
 </style>
