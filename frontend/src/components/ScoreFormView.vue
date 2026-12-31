@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { HOLE, getPrize } from '@/utils/utils'
 import { API_ROOT } from '@/utils/common'
@@ -19,6 +19,8 @@ const usersLoading = ref(true)
 const usersError = ref('')
 const usersById = computed(() => new Map(users.value.map((user) => [user.id, user])))
 const dinnerAttendees = ref(new Set())
+const addedDinnerUserId = ref('')
+let dinnerFeedbackTimer
 const dinnerPlayers = computed(() => {
   const roundPlayers = new Map(props.data.scores.map((player) => [player.user_id, player]))
   return [...dinnerAttendees.value].map((id) => ({
@@ -32,9 +34,21 @@ const nameKey = (name) => (typeof name === 'string' ? name.trim().replace(/[ \u3
 function addDinnerAttendee(event) {
   const select = event.currentTarget
   const userId = select.value
-  if (usersById.value.has(userId)) dinnerAttendees.value.add(userId)
   select.value = ''
+  if (!usersById.value.has(userId) || dinnerAttendees.value.has(userId)) return
+
+  dinnerAttendees.value.add(userId)
+  clearDinnerFeedback()
+  addedDinnerUserId.value = userId
+  dinnerFeedbackTimer = setTimeout(clearDinnerFeedback, 1000)
 }
+
+function clearDinnerFeedback() {
+  clearTimeout(dinnerFeedbackTimer)
+  addedDinnerUserId.value = ''
+}
+
+onBeforeUnmount(clearDinnerFeedback)
 
 async function loadUsers() {
   usersLoading.value = true
@@ -95,6 +109,7 @@ const remove = () => {
 watch(
   [() => props.data.scores, () => props.data.dinner],
   ([scores, dinner]) => {
+    clearDinnerFeedback()
     if (props.data._id) edit_mode.value = 'manual'
     rate.value = props.data.rate || 1
     selectMatchingUsers()
@@ -497,6 +512,9 @@ const setPeriaHoles = (holes) => {
               <option value="" disabled selected>ユーザを選択</option>
               <option v-for="user in availableDinnerUsers" :key="user.id" :value="user.id">{{ user.name }}</option>
             </select>
+            <span class="sr-only" role="status">
+              {{ addedDinnerUserId ? `${usersById.get(addedDinnerUserId)?.name ?? ''}を追加しました` : '' }}
+            </span>
           </div>
           <div class="table-responsive">
             <table class="table table-striped table-bordered mb-0" aria-labelledby="dinner-heading">
@@ -507,8 +525,17 @@ const setPeriaHoles = (holes) => {
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="player in dinnerPlayers" :key="player.id">
-                  <td>{{ player.name }}</td>
+                <tr
+                  v-for="player in dinnerPlayers"
+                  :key="player.id"
+                  :class="{ 'table-success': player.id === addedDinnerUserId }"
+                >
+                  <td>
+                    {{ player.name }}
+                    <span v-if="player.id === addedDinnerUserId" class="badge badge-success ml-1" aria-hidden="true">
+                      追加しました
+                    </span>
+                  </td>
                   <td class="text-center">
                     <button
                       type="button"
