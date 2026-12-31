@@ -6,9 +6,11 @@ defineOptions({ inheritAttrs: false })
 
 const DEFAULT_HDCP = 15
 const users = ref([])
+const searchName = ref('')
 const sortField = ref(null)
 const sortDirection = ref('ascending')
 const nameCollator = new Intl.Collator('ja')
+const nameSearchKey = (name) => name.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
 const compareUsers = {
   name: (a, b) => nameCollator.compare(a.name, b.name),
   hdcp: (a, b) => a.hdcp - b.hdcp,
@@ -16,9 +18,13 @@ const compareUsers = {
   updated_at: (a, b) => Date.parse(a.updated_at) - Date.parse(b.updated_at),
 }
 const sortedUsers = computed(() => {
+  const query = nameSearchKey(searchName.value)
+  const matchingUsers = query
+    ? users.value.filter((user) => nameSearchKey(user.name).includes(query))
+    : [...users.value]
   const direction = sortDirection.value === 'ascending' ? 1 : -1
   const compare = compareUsers[sortField.value]
-  return [...users.value].sort((a, b) => {
+  return matchingUsers.sort((a, b) => {
     const withdrawnOrder = Number(a.withdrawn === true) - Number(b.withdrawn === true)
     if (withdrawnOrder !== 0 || !compare) return withdrawnOrder
     return compare(a, b) * direction
@@ -165,10 +171,17 @@ onMounted(loadUsers)
       </fieldset>
     </form>
 
+    <div v-if="users.length" class="form-group col-sm-6 px-0">
+      <label for="user-search">名前で検索</label>
+      <input id="user-search" v-model="searchName" type="search" class="form-control" />
+    </div>
     <div v-if="loading" class="text-muted" role="status">
       <span class="spinner-border spinner-border-sm mr-2" aria-hidden="true"></span>読み込み中
     </div>
     <p v-else-if="!users.length && !error" class="text-muted mb-0">ユーザが登録されていません。</p>
+    <p v-else-if="users.length && !sortedUsers.length" class="text-muted mb-0" role="status">
+      該当するユーザがいません。
+    </p>
     <div v-else-if="users.length" class="table-responsive">
       <table class="table table-hover table-sm mb-0">
         <thead class="thead-light">
