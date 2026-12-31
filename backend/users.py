@@ -29,6 +29,7 @@ def serialize_user(user):
         "id": str(user["_id"]),
         "name": user["name"],
         "hdcp": user["hdcp"],
+        "withdrawn": user.get("withdrawn") is True,
         "created_at": timestamp(user["created_at"]),
         "updated_at": timestamp(user["updated_at"]),
     }
@@ -50,7 +51,14 @@ def read_user_payload():
     if type(hdcp) is not int or abs(hdcp) > MAX_SAFE_INTEGER:
         return None, "HDCP は整数で入力してください。"
 
-    return {"name": name, "hdcp": hdcp}, None
+    values = {"name": name, "hdcp": hdcp}
+    if "withdrawn" in payload:
+        withdrawn = payload["withdrawn"]
+        if not isinstance(withdrawn, bool):
+            return None, "退会フラグには true または false を指定してください。"
+        values["withdrawn"] = withdrawn
+
+    return values, None
 
 
 @module_users.route("", methods=["GET"])
@@ -70,6 +78,7 @@ def create_user():
         return jsonify(error=error), 400
 
     now = datetime.now(timezone.utc)
+    values.setdefault("withdrawn", False)
     user = {"_id": ObjectId(), **values, "created_at": now, "updated_at": now}
     with database().connect_db() as client:
         users = client["score"]["user"]

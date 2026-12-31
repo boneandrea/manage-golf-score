@@ -16,11 +16,13 @@ const compareUsers = {
   updated_at: (a, b) => Date.parse(a.updated_at) - Date.parse(b.updated_at),
 }
 const sortedUsers = computed(() => {
-  if (!sortField.value) return users.value
-
   const direction = sortDirection.value === 'ascending' ? 1 : -1
   const compare = compareUsers[sortField.value]
-  return [...users.value].sort((a, b) => compare(a, b) * direction)
+  return [...users.value].sort((a, b) => {
+    const withdrawnOrder = Number(a.withdrawn === true) - Number(b.withdrawn === true)
+    if (withdrawnOrder !== 0 || !compare) return withdrawnOrder
+    return compare(a, b) * direction
+  })
 })
 
 function sortBy(field) {
@@ -32,7 +34,7 @@ function sortIndicator(field) {
   if (sortField.value !== field) return '↕'
   return sortDirection.value === 'ascending' ? '↑' : '↓'
 }
-const form = ref({ name: '', hdcp: DEFAULT_HDCP })
+const form = ref({ name: '', hdcp: DEFAULT_HDCP, withdrawn: false })
 const editingId = ref(null)
 const error = ref('')
 const loading = ref(true)
@@ -63,13 +65,13 @@ async function loadUsers() {
 
 function startEdit(user) {
   editingId.value = user.id
-  form.value = { name: user.name, hdcp: user.hdcp }
+  form.value = { name: user.name, hdcp: user.hdcp, withdrawn: user.withdrawn === true }
   error.value = ''
 }
 
 function resetForm() {
   editingId.value = null
-  form.value = { name: '', hdcp: DEFAULT_HDCP }
+  form.value = { name: '', hdcp: DEFAULT_HDCP, withdrawn: false }
 }
 
 async function saveUser() {
@@ -90,11 +92,13 @@ async function saveUser() {
   saving.value = true
   error.value = ''
   const id = editingId.value
+  const payload = { name, hdcp }
+  if (id) payload.withdrawn = form.value.withdrawn
   try {
     const user = await requestUsers(id ? `/${id}` : '', {
       method: id ? 'PUT' : 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, hdcp }),
+      body: JSON.stringify(payload),
     })
     if (id) {
       users.value = users.value.map((entry) => (entry.id === id ? user : entry))
@@ -144,6 +148,12 @@ onMounted(loadUsers)
           <div class="form-group col-sm-3 mb-2">
             <label for="user-hdcp">HDCP</label>
             <input id="user-hdcp" v-model.number="form.hdcp" type="number" step="1" class="form-control" required />
+          </div>
+          <div v-if="editingId" class="col-sm-auto mb-2">
+            <div class="form-check">
+              <input id="user-withdrawn" v-model="form.withdrawn" type="checkbox" class="form-check-input" />
+              <label class="form-check-label" for="user-withdrawn">退会</label>
+            </div>
           </div>
           <div class="col-sm-auto mb-2">
             <button type="submit" class="btn btn-primary">{{ editingId ? '更新' : '追加' }}</button>
@@ -196,7 +206,7 @@ onMounted(loadUsers)
           </tr>
         </thead>
         <tbody>
-          <tr v-for="user in sortedUsers" :key="user.id">
+          <tr v-for="user in sortedUsers" :key="user.id" :class="{ 'table-secondary': user.withdrawn === true }">
             <td>{{ user.name }}</td>
             <td>
               <code>{{ user.id }}</code>
