@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { HOLE } from '@/utils/utils'
+import { HOLE, getPrize } from '@/utils/utils'
 import { API_ROOT } from '@/utils/common'
 import ManualTable from './ManualTable.vue'
 const router = useRouter()
@@ -196,7 +196,49 @@ const dragEnter = (index) => {
   dragIndex.value = index
 }
 
+function prepareScoresForSending() {
+  const par = Array.from({ length: HOLE }, (_, index) => {
+    const value = Number(props.data.par?.[index])
+    if (!Number.isSafeInteger(value) || value < 1) {
+      throw new Error(`${index + 1}番ホールのパーを入力してください。`)
+    }
+    return value
+  })
+
+  if (!props.data.scores.length) {
+    throw new Error('選手のスコアを入力してください。')
+  }
+
+  const scores = props.data.scores.map(({ name, ...player }, index) => {
+    const label = usersById.value.get(player.user_id)?.name || name || `${index + 1}行目`
+    const entries = player.score ?? []
+    const byHole = new Map(entries.filter(Boolean).map((entry) => [Number(entry.hole), entry]))
+    const score = par.map((holePar, holeIndex) => {
+      const hole = holeIndex + 1
+      const entry = byHole.get(hole)
+      const strokes = Number(entry?.score)
+      if (!Number.isSafeInteger(strokes) || strokes < 1) {
+        throw new Error(`${label}の${hole}番ホールのスコアを入力してください。`)
+      }
+      return { ...entry, prize: getPrize(holePar, strokes) }
+    })
+    if (entries.length !== HOLE) {
+      throw new Error(`${label}のスコアは18ホール分を入力してください。`)
+    }
+    return { ...player, score }
+  })
+  return { par, scores }
+}
+
 function send() {
+  let prepared
+  try {
+    prepared = prepareScoresForSending()
+  } catch (error) {
+    alert(error.message)
+    return
+  }
+
   if (props.data.scores.some((player) => !usersById.value.has(player.user_id))) {
     alert('各行のユーザを選択してください。')
     return
@@ -209,8 +251,7 @@ function send() {
   const content = {
     course: props.data.course,
     date: props.data.date,
-    par: props.data.par,
-    scores: props.data.scores.map(({ name, ...player }) => player),
+    ...prepared,
     rate: rate.value,
   }
   if (props.data._id) {
