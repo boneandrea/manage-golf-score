@@ -32,3 +32,19 @@ def link_players(players, names):
             raise ValueError(f"{index}行目のユーザを選択してください。")
         player["user_id"] = user_id
         player.pop("name", None)
+
+
+def link_game_users(game, names):
+    players = game.get("scores")
+    link_players(players, names)
+    if "dinner" not in game:
+        return
+
+    dinner = game["dinner"]
+    if not isinstance(dinner, list) or any(
+        not isinstance(user_id, str) or user_id not in names for user_id in dinner
+    ):
+        raise ValueError("飲み会参加者は登録済みのユーザから選択してください。")
+    game["dinner"] = list(dict.fromkeys(dinner))
+    for player in players:
+        player.pop("dinner", None)
