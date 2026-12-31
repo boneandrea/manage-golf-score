@@ -15,7 +15,7 @@ from golfweb import *
 from members import *
 from hdcp import *
 from users import module_users
-from score_users import add_score_display_names, link_players, user_names_by_id
+from score_users import add_score_display_names, link_game_users, user_names_by_id
 
 # from logging.config import dictCjjjjonfig
 import logging
@@ -177,7 +177,7 @@ def updateOne(json):
     json["date"] = dateutil.parser.parse(json["date"])
     with database().connect_db() as client:
         db = client["score"]
-        link_players(json.get("scores"), user_names_by_id(db))
+        link_game_users(json, user_names_by_id(db))
         db["score"].update_one({"_id": id}, {"$set": json})
     return {}
 
@@ -218,7 +218,7 @@ def store_score(result):
     result["created_at"] = datetime.now()
     with database().connect_db() as client:
         db = client["score"]
-        link_players(result.get("scores"), user_names_by_id(db))
+        link_game_users(result, user_names_by_id(db))
         db["score"].insert_one(result)
 
 
