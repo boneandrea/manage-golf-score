@@ -397,108 +397,135 @@ const setPeriaHoles = (holes) => {
     </div>
     <hr />
     <div class="result-tables mb-3">
-      <div class="result-scores">
-        <h2 id="result-heading" class="green">RESULT</h2>
-        <h3 v-if="data.date" class="green">[{{ data.course }}] / {{ data.date }}</h3>
-        <div class="container">
-          <div class="form-check">
-            <input id="flexRadioDefault1" v-model="rate" class="form-check-input" name="rate" type="radio" value="1" />
-            <label class="form-check-label" for="flexRadioDefault1"> 1倍 </label>
+      <div class="result-panels">
+        <div class="result-scores">
+          <div>
+            <h2 id="result-heading" class="green">RESULT</h2>
+            <h3 v-if="data.date" class="green">[{{ data.course }}] / {{ data.date }}</h3>
+            <div class="d-flex flex-wrap mb-2" role="radiogroup" aria-label="ポイント倍率">
+              <div class="form-check form-check-inline">
+                <input
+                  id="flexRadioDefault1"
+                  v-model="rate"
+                  class="form-check-input"
+                  name="rate"
+                  type="radio"
+                  value="1"
+                />
+                <label class="form-check-label" for="flexRadioDefault1"> 1倍 </label>
+              </div>
+              <div class="form-check form-check-inline">
+                <input
+                  id="flexRadioDefault2"
+                  v-model="rate"
+                  class="form-check-input"
+                  type="radio"
+                  name="rate"
+                  value="2"
+                />
+                <label class="form-check-label" for="flexRadioDefault2"> 2倍 </label>
+              </div>
+              <div class="form-check form-check-inline">
+                <input
+                  id="flexRadioDefault3"
+                  v-model="rate"
+                  class="form-check-input"
+                  type="radio"
+                  value="3"
+                  name="rate"
+                />
+                <label class="form-check-label" for="flexRadioDefault3"> 3倍 </label>
+              </div>
+            </div>
           </div>
-          <div class="form-check">
-            <input id="flexRadioDefault2" v-model="rate" class="form-check-input" type="radio" name="rate" value="2" />
-            <label class="form-check-label" for="flexRadioDefault2"> 2倍 </label>
-          </div>
-          <div class="form-check">
-            <input id="flexRadioDefault3" v-model="rate" class="form-check-input" type="radio" value="3" name="rate" />
-            <label class="form-check-label" for="flexRadioDefault3"> 3倍 </label>
-          </div>
-        </div>
-        <table
-          class="table table-sm table-striped table-bordered mb-0 result-score-table"
-          aria-labelledby="result-heading"
-        >
-          <thead>
-            <tr>
-              <th>順位</th>
-              <th>名前</th>
-              <th title="ニアピン1-9">ニアピン1-9</th>
-              <th title="ニアピン10-18">ニアピン10-18</th>
-              <th>gross</th>
-              <th>HDCP</th>
-              <th>NET</th>
-              <th title="獲得ポイント">獲得ポイント</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="(score, index) in data.scores"
-              :draggable="true"
-              @dragstart="dragStart(index)"
-              @dragenter="dragEnter(index)"
-            >
-              <td>{{ index + 1 }}</td>
-              <td :title="usersById.get(score.user_id)?.name ?? score.name">
-                {{ usersById.get(score.user_id)?.name ?? score.name }}
-              </td>
-              <td>
-                <div class="result-nearpins">
-                  <input type="checkbox" @change="changeNearPin(e, index, 0)" :checked="score.near0" />
-                  <input type="checkbox" @change="changeNearPin(e, index, 1)" :checked="score.near1" />
-                </div>
-              </td>
-              <td>
-                <div class="result-nearpins">
-                  <input type="checkbox" @change="changeNearPin(e, index, 2)" :checked="score.near2" />
-                  <input type="checkbox" @change="changeNearPin(e, index, 3)" :checked="score.near3" />
-                </div>
-              </td>
-              <td :title="score.gross">{{ score.gross }}</td>
-              <td :title="score.hdcp">{{ score.hdcp }}</td>
-              <td :title="score.net">{{ score.net }}</td>
-              <td :title="score.point">{{ score.point }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="dinner-list">
-        <h2 id="dinner-heading" class="green">飲み会参加リスト</h2>
-        <select
-          :disabled="usersLoading || !!usersError || !availableDinnerUsers.length"
-          aria-label="飲み会の参加ユーザ"
-          class="custom-select dinner-user-select mb-2"
-          @change="addDinnerAttendee"
-        >
-          <option value="" disabled selected>ユーザを選択</option>
-          <option v-for="user in availableDinnerUsers" :key="user.id" :value="user.id">{{ user.name }}</option>
-        </select>
-        <div class="table-responsive">
-          <table class="table table-striped table-bordered mb-0" aria-labelledby="dinner-heading">
+          <table
+            class="table table-sm table-striped table-bordered mb-0 result-score-table"
+            aria-labelledby="result-heading"
+          >
             <thead>
               <tr>
-                <th scope="col">名前</th>
-                <th scope="col" class="text-center">削除</th>
+                <th>順位</th>
+                <th>名前</th>
+                <th title="ニアピン1-9">ニアピン1-9</th>
+                <th title="ニアピン10-18">ニアピン10-18</th>
+                <th>gross</th>
+                <th>HDCP</th>
+                <th>NET</th>
+                <th title="獲得ポイント">獲得ポイント</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="player in dinnerPlayers" :key="player.id">
-                <td>{{ player.name }}</td>
-                <td class="text-center">
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-outline-danger"
-                    :aria-label="`${player.name}を飲み会参加リストから削除`"
-                    @click="dinnerAttendees.delete(player.id)"
-                  >
-                    削除
-                  </button>
+              <tr
+                v-for="(score, index) in data.scores"
+                :draggable="true"
+                @dragstart="dragStart(index)"
+                @dragenter="dragEnter(index)"
+              >
+                <td>{{ index + 1 }}</td>
+                <td :title="usersById.get(score.user_id)?.name ?? score.name">
+                  {{ usersById.get(score.user_id)?.name ?? score.name }}
                 </td>
-              </tr>
-              <tr v-if="!dinnerPlayers.length">
-                <td colspan="2" class="text-muted">参加者は未登録です</td>
+                <td>
+                  <div class="result-nearpins">
+                    <input type="checkbox" @change="changeNearPin(e, index, 0)" :checked="score.near0" />
+                    <input type="checkbox" @change="changeNearPin(e, index, 1)" :checked="score.near1" />
+                  </div>
+                </td>
+                <td>
+                  <div class="result-nearpins">
+                    <input type="checkbox" @change="changeNearPin(e, index, 2)" :checked="score.near2" />
+                    <input type="checkbox" @change="changeNearPin(e, index, 3)" :checked="score.near3" />
+                  </div>
+                </td>
+                <td :title="score.gross">{{ score.gross }}</td>
+                <td :title="score.hdcp">{{ score.hdcp }}</td>
+                <td :title="score.net">{{ score.net }}</td>
+                <td :title="score.point">{{ score.point }}</td>
               </tr>
             </tbody>
           </table>
+        </div>
+        <div class="dinner-list">
+          <div>
+            <h2 id="dinner-heading" class="green">飲み会参加リスト</h2>
+            <select
+              :disabled="usersLoading || !!usersError || !availableDinnerUsers.length"
+              aria-label="飲み会の参加ユーザ"
+              class="custom-select dinner-user-select mb-2"
+              @change="addDinnerAttendee"
+            >
+              <option value="" disabled selected>ユーザを選択</option>
+              <option v-for="user in availableDinnerUsers" :key="user.id" :value="user.id">{{ user.name }}</option>
+            </select>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-striped table-bordered mb-0" aria-labelledby="dinner-heading">
+              <thead>
+                <tr>
+                  <th scope="col">名前</th>
+                  <th scope="col" class="text-center">削除</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="player in dinnerPlayers" :key="player.id">
+                  <td>{{ player.name }}</td>
+                  <td class="text-center">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-danger"
+                      :aria-label="`${player.name}を飲み会参加リストから削除`"
+                      @click="dinnerAttendees.delete(player.id)"
+                    >
+                      削除
+                    </button>
+                  </td>
+                </tr>
+                <tr v-if="!dinnerPlayers.length">
+                  <td colspan="2" class="text-muted">参加者は未登録です</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>
@@ -577,15 +604,17 @@ h1 {
 }
 .result-tables {
   container-type: inline-size;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: flex-start;
+}
+.result-panels {
+  display: grid;
+  grid-template-columns: minmax(0, max-content);
   gap: 1rem 1.5rem;
 }
-.result-scores {
-  flex: 0 1 auto;
-  min-width: min-content;
+.result-tables th,
+.result-tables td {
+  height: 2.5rem;
+  padding-block: 0.25rem;
+  vertical-align: middle;
 }
 .result-score-table {
   width: 100%;
@@ -602,9 +631,11 @@ h1 {
   gap: 0.25rem;
 }
 @media (max-width: 991.98px) and (hover: none) {
+  .result-panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .result-scores {
     container-type: inline-size;
-    flex-basis: 100%;
     min-width: 0;
   }
   .result-score-table {
@@ -640,11 +671,25 @@ h1 {
   }
 }
 .dinner-list {
-  flex: 0 1 16rem;
-  min-width: 0;
+  width: 16rem;
+  max-width: 100%;
 }
 .dinner-user-select {
   min-width: 0;
   min-height: 44px;
+}
+@container (min-width: 56rem) {
+  .result-panels {
+    grid-template-columns: fit-content(calc(100% - 17.5rem)) 16rem;
+    grid-template-rows: auto auto;
+    row-gap: 0;
+  }
+  .result-scores,
+  .dinner-list {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    align-items: start;
+  }
 }
 </style>
